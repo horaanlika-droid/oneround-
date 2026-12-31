@@ -12,5 +12,4 @@ COPY bot ./bot
 RUN useradd -m botuser && mkdir -p /app/tmp /app/data && chown -R botuser /app
 USER botuser
 
-# config.json и data/ монтируются через docker-compose, в образ не копируются
 CMD ["python", "-m", "bot"]
