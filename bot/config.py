@@ -51,12 +51,15 @@ def _load_env() -> tuple[str, int]:
 
 
 def load_userbot_config(path: Path = CONFIG_PATH) -> UserbotConfig:
+    if path.is_dir():
+        raise ConfigError(
+            f"{path.resolve()} — это папка, а не файл. Удалите её (rm -r config.json) "
+            "и создайте файл: ./setup.sh"
+        )
     if not path.exists():
         raise ConfigError(
             f"Файл {path.resolve()} не найден.\n"
-            "Локально: cp config.example.json config.json и заполните.\n"
-            "В Docker файл не входит в образ, его нужно смонтировать:\n"
-            "  -v /абсолютный/путь/config.json:/app/config.json:ro"
+            "Выполните ./setup.sh и заполните config.json (api_id, api_hash)."
         )
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
