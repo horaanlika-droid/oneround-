@@ -16,7 +16,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import Message
 
-from bot.config import Settings, load_settings
+from bot.config import ConfigError, Settings, load_settings
 from bot.converter import ConversionError, convert_to_video_note
 from bot.recipient import RecipientError, parse_recipient
 from bot.userbot import Userbot, UserbotError
@@ -140,13 +140,19 @@ async def run() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    settings: Settings = load_settings()
+    try:
+        settings: Settings = load_settings()
+    except ConfigError as exc:
+        raise SystemExit(f"Ошибка конфигурации:\n{exc}") from None
 
     if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
         raise SystemExit("ffmpeg/ffprobe не найдены в PATH. Установите ffmpeg.")
 
     userbot = Userbot(settings.userbot)
-    await userbot.start()
+    try:
+        await userbot.start()
+    except UserbotError as exc:
+        raise SystemExit(str(exc)) from None
 
     bot = Bot(
         token=settings.bot_token,

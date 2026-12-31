@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-CONFIG_PATH = Path(os.getenv("CONFIG_PATH", "config.json"))
+CONFIG_PATH = Path("config.json")  # относительно рабочей директории (в Docker это /app)
 
 
 class ConfigError(RuntimeError):
@@ -52,7 +52,12 @@ def _load_env() -> tuple[str, int]:
 
 def load_userbot_config(path: Path = CONFIG_PATH) -> UserbotConfig:
     if not path.exists():
-        raise ConfigError(f"Не найден {path}. Скопируйте config.example.json и заполните.")
+        raise ConfigError(
+            f"Файл {path.resolve()} не найден.\n"
+            "Локально: cp config.example.json config.json и заполните.\n"
+            "В Docker файл не входит в образ, его нужно смонтировать:\n"
+            "  -v /абсолютный/путь/config.json:/app/config.json:ro"
+        )
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
