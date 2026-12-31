@@ -28,7 +28,7 @@ docker compose logs -f         # логи
 
 ## Запуск локально
 
-Нужны Python 3.11+ и **ffmpeg** с **ffprobe** в `PATH`.
+Нужен Python 3.11+. Отдельно ставить ffmpeg не нужно: бот берёт ffmpeg из системы, если он есть, иначе использует встроенный (пакет `imageio-ffmpeg`).
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
