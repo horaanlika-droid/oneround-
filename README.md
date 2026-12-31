@@ -11,41 +11,33 @@
 
 ## Быстрый старт (Docker)
 
-```bash
-./setup.sh                                    # создаст .env, config.json и data/
-nano .env                                     # BOT_TOKEN и ADMIN_ID
-nano config.json                              # api_id и api_hash с my.telegram.org
-docker compose run --rm bot python -m bot.login   # один раз: вход в аккаунт
-docker compose up -d --build                  # запуск
-docker compose logs -f                        # логи
-```
+Все настройки — в переменных окружения хоста (или в `.env` при локальном запуске):
 
-Остановка: `docker compose down`. Перезапуск после правок: `docker compose up -d --build`.
+| Переменная       | Что это                                                         |
+|------------------|-----------------------------------------------------------------|
+| `BOT_TOKEN`      | Токен бота от [@BotFather](https://t.me/BotFather)              |
+| `ADMIN_ID`       | Числовой Telegram ID администратора (у @userinfobot)            |
+| `API_ID`         | `api_id` с [my.telegram.org](https://my.telegram.org)           |
+| `API_HASH`       | `api_hash` с my.telegram.org                                    |
+| `SESSION_STRING` | Строка сессии личного аккаунта, выводится командой `bot.login`  |
 
-`docker-compose.yml` сам монтирует `config.json` и `data/` в контейнер, ничего вручную
-указывать не нужно. Образ не содержит секретов.
+Порядок:
 
-## Настройка (подробно)
+1. Задайте `BOT_TOKEN`, `ADMIN_ID`, `API_ID`, `API_HASH` в переменных хоста
+   (или заполните `.env`: `cp .env.example .env`).
+2. Получите `SESSION_STRING` один раз:
+   ```bash
+   docker compose run --rm bot python -m bot.login
+   ```
+   Введите номер, код из Telegram и пароль 2FA (если есть). Скопируйте выведенную строку
+   в переменную `SESSION_STRING`.
+3. Запустите: `docker compose up -d --build`, логи: `docker compose logs -f`.
 
-### 1. Переменные окружения
+Альтернатива для локального запуска без переменных: `config.json` с полями
+`api_id`, `api_hash` (формат — `config.example.json`). Переменные окружения имеют приоритет.
 
-Только две (`.env`):
-
-| Переменная  | Описание                                                       |
-|-------------|----------------------------------------------------------------|
-| `BOT_TOKEN` | Токен бота от [@BotFather](https://t.me/BotFather)             |
-| `ADMIN_ID`  | Числовой Telegram ID администратора (например, у @userinfobot) |
-
-### 2. Данные личного аккаунта — `config.json`
-
-Получите `api_id` и `api_hash` на [my.telegram.org](https://my.telegram.org)
-(раздел API development tools). Формат — `config.example.json`.
-`config.json` и `data/` не коммитятся (в `.gitignore`).
-
-### 3. Вход в личный аккаунт
-
-`docker compose run --rm bot python -m bot.login`: введите номер телефона, код из
-Telegram и пароль 2FA (если включён). Сессия сохранится в `data/`.
+`docker-compose.yml` передаёт переменные из `.env` в контейнер. Если переменные заданы
+на хосте, `.env` не нужен.
 
 ## Требования
 
