@@ -14,7 +14,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import BaseFilter, CommandStart
-from aiogram.types import FSInputFile, Message
+from aiogram.types import Document, FSInputFile, Message
 
 from bot.config import ConfigError, Settings, load_settings
 from bot.converter import ConversionError, convert_to_video_note, probe_duration
@@ -34,8 +34,8 @@ class IsAdmin(BaseFilter):
         return event.from_user is not None and event.from_user.id == self.admin_id
 
 
-def is_video_document(message: Message) -> bool:
-    doc = message.document
+def is_video_document(doc: Document | None) -> bool:
+    """Фильтр получает значение поля `document`, а не сообщение (может быть None)."""
     return bool(doc and doc.mime_type and doc.mime_type.startswith("video/"))
 
 
@@ -71,11 +71,14 @@ def make_router(admin_id: int) -> Router:
             await status.edit_text("Готово. Перешлите кружок получателю.")
         except ConversionError as exc:
             await status.edit_text(f"Ошибка: {exc}")
-        except TelegramAPIError:
-            logger.exception("Не удалось скачать или отправить файл")
+        except TelegramAPIError as exc:
+            logger.exception("Telegram отклонил скачивание или отправку")
             await status.edit_text(
-                "Не удалось обработать файл. Bot API принимает файлы до 20 МБ."
+                f"Не удалось обработать файл: {exc}. Bot API принимает файлы до 20 МБ."
             )
+        except Exception as exc:  # чтобы админ всегда получал ответ, а не тишину
+            logger.exception("Неожиданная ошибка при обработке видео")
+            await status.edit_text(f"Внутренняя ошибка: {exc.__class__.__name__}. См. логи.")
         finally:
             src.unlink(missing_ok=True)
             dst.unlink(missing_ok=True)
