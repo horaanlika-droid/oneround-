@@ -14,16 +14,16 @@ from aiogram.filters import BaseFilter, Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import FSInputFile, Message
+from aiogram.types import Message
 
 from bot.config import Settings, load_settings
 from bot.converter import ConversionError, convert_to_video_note
-from bot.recipient import ChatId, RecipientError, Username, parse_recipient
+from bot.recipient import RecipientError, parse_recipient
+from bot.userbot import Userbot, UserbotError
 
 logger = logging.getLogger(__name__)
 
 TMP_DIR = Path("tmp")
-VIDEO_NOTE_LENGTH = 640
 
 
 class AdminStates(StatesGroup):
@@ -96,7 +96,7 @@ def make_router(admin_id: int) -> Router:
         )
 
     @router.message(AdminStates.waiting_recipient, F.text)
-    async def got_recipient(message: Message, bot: Bot, state: FSMContext) -> None:
+    async def got_recipient(message: Message, userbot: Userbot, state: FSMContext) -> None:
         try:
             recipient = parse_recipient(message.text or "")
         except RecipientError as exc:
@@ -111,20 +111,10 @@ def make_router(admin_id: int) -> Router:
             return
 
         try:
-            chat_id = await _resolve(bot, recipient)
-            await bot.send_video_note(
-                chat_id=chat_id,
-                video_note=FSInputFile(video_path),
-                length=VIDEO_NOTE_LENGTH,
-            )
-        except TelegramAPIError as exc:
+            await userbot.send_video_note(recipient, video_path)
+        except (UserbotError, OSError) as exc:
             logger.warning("Отправка не удалась: %s", exc)
-            await message.answer(
-                "Не удалось отправить кружок. Проверьте получателя: "
-                "получатель должен был запустить бота (для отправки по @username бот "
-                "должен знать пользователя), либо укажите числовой ID.\n"
-                f"Детали: {exc}"
-            )
+            await message.answer(f"Не удалось отправить кружок: {exc}\nПопробуйте другого получателя или /cancel.")
             return
 
         await _cleanup(state)
@@ -136,13 +126,6 @@ def make_router(admin_id: int) -> Router:
         await message.answer("Ожидаю получателя текстом: числовой ID или @username.")
 
     return router
-
-
-async def _resolve(bot: Bot, recipient: ChatId | Username) -> int | str:
-    if isinstance(recipient, ChatId):
-        return recipient.value
-    chat = await bot.get_chat(f"@{recipient.value}")
-    return chat.id
 
 
 async def _cleanup(state: FSMContext) -> None:
@@ -159,14 +142,18 @@ async def run() -> None:
     )
     settings: Settings = load_settings()
 
-    if shutil.which("ffmpeg") is None:
-        raise SystemExit("ffmpeg не найден в PATH. Установите ffmpeg.")
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        raise SystemExit("ffmpeg/ffprobe не найдены в PATH. Установите ffmpeg.")
+
+    userbot = Userbot(settings.userbot)
+    await userbot.start()
 
     bot = Bot(
         token=settings.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     dp = Dispatcher(storage=MemoryStorage())
+    dp["userbot"] = userbot  # попадает в аргументы хендлеров
     dp.include_router(make_router(settings.admin_id))
 
     logger.info("Бот запущен, админ: %s", settings.admin_id)
@@ -174,6 +161,7 @@ async def run() -> None:
         await dp.start_polling(bot)
     finally:
         await bot.session.close()
+        await userbot.close()
 
 
 if __name__ == "__main__":

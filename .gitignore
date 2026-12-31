@@ -15,3 +15,7 @@ tmp/
 downloads/
 *.mp4
 *.session
+
+# Личные данные (api_id/api_hash и сессия аккаунта)
+config.json
+data/
