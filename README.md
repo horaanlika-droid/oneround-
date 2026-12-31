@@ -9,11 +9,27 @@
 - **aiogram-бот** (токен) — интерфейс администратора: принимает видео, спрашивает получателя.
 - **Userbot** (личный аккаунт, Telethon) — отправляет кружок от вашего имени.
 
-## Настройка
+## Быстрый старт (Docker)
+
+```bash
+./setup.sh                                    # создаст .env, config.json и data/
+nano .env                                     # BOT_TOKEN и ADMIN_ID
+nano config.json                              # api_id и api_hash с my.telegram.org
+docker compose run --rm bot python -m bot.login   # один раз: вход в аккаунт
+docker compose up -d --build                  # запуск
+docker compose logs -f                        # логи
+```
+
+Остановка: `docker compose down`. Перезапуск после правок: `docker compose up -d --build`.
+
+`docker-compose.yml` сам монтирует `config.json` и `data/` в контейнер, ничего вручную
+указывать не нужно. Образ не содержит секретов.
+
+## Настройка (подробно)
 
 ### 1. Переменные окружения
 
-Только две (`.env` или переменные окружения):
+Только две (`.env`):
 
 | Переменная  | Описание                                                       |
 |-------------|----------------------------------------------------------------|
@@ -23,31 +39,13 @@
 ### 2. Данные личного аккаунта — `config.json`
 
 Получите `api_id` и `api_hash` на [my.telegram.org](https://my.telegram.org)
-(раздел API development tools) и заполните файл:
+(раздел API development tools). Формат — `config.example.json`.
+`config.json` и `data/` не коммитятся (в `.gitignore`).
 
-```bash
-cp config.example.json config.json
-```
+### 3. Вход в личный аккаунт
 
-```json
-{
-  "api_id": 1234567,
-  "api_hash": "0123456789abcdef0123456789abcdef",
-  "session_name": "data/userbot"
-}
-```
-
-`config.json` и папка `data/` не коммитятся (в `.gitignore`).
-
-### 3. Один раз войти в личный аккаунт
-
-```bash
-python -m bot.login
-```
-
-Введите номер телефона, код из Telegram и пароль 2FA (если включён).
-Сессия сохраняется в `data/userbot.session`. Повторный вход не нужен, пока
-сессия не сброшена в настройках Telegram (Настройки → Устройства).
+`docker compose run --rm bot python -m bot.login`: введите номер телефона, код из
+Telegram и пароль 2FA (если включён). Сессия сохранится в `data/`.
 
 ## Требования
 
@@ -64,24 +62,6 @@ cp config.example.json config.json   # api_id, api_hash
 python -m bot.login           # один раз
 python -m bot
 ```
-
-## Docker
-
-```bash
-docker build -t oneround-bot .
-docker run -d --name oneround-bot \
-  --env-file .env \
-  -v "$(pwd)/config.json:/app/config.json:ro" \
-  -v "$(pwd)/data:/app/data" \
-  oneround-bot
-```
-
-Частые причины ошибок:
-- `Файл ... config.json не найден` — файл не смонтирован. Образ его не содержит, нужен флаг `-v` (путь должен быть абсолютным или через `$(pwd)`, запуск из папки проекта).
-- Ошибка записи в `data/` — контейнер работает от пользователя `botuser`. Создайте папку заранее: `mkdir -p data && sudo chown -R 1000:1000 data` (или `chmod 777 data` для тестов).
-
-Вход (`python -m bot.login`) выполняйте до запуска контейнера, локально или
-через `docker run -it ... python -m bot.login` с той же папкой `data/`.
 
 ## Тесты
 
