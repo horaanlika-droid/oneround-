@@ -1,7 +1,11 @@
 """Конфигурация.
 
-В переменных окружения (или .env) — только BOT_TOKEN и ADMIN_ID.
-Данные личного аккаунта (api_id, api_hash, путь к сессии) — в config.json
+Переменные окружения (или .env):
+  BOT_TOKEN, ADMIN_ID                 — обязательны;
+  API_ID, API_HASH                    — данные приложения с my.telegram.org;
+  SESSION_STRING                      — сессия личного аккаунта (создаётся через bot.login).
+
+Если API_ID/API_HASH не заданы в окружении, они читаются из config.json
 (см. config.example.json). Файл не коммитится.
 """
 
@@ -26,6 +30,7 @@ class UserbotConfig:
     api_id: int
     api_hash: str
     session_name: str
+    session_string: str | None = None
 
 
 @dataclass(frozen=True)
@@ -50,7 +55,31 @@ def _load_env() -> tuple[str, int]:
     return token, admin_id
 
 
+def _load_userbot_env() -> UserbotConfig | None:
+    api_id_raw = os.getenv("API_ID", "").strip()
+    api_hash = os.getenv("API_HASH", "").strip()
+    if not api_id_raw and not api_hash:
+        return None
+    if not api_id_raw or not api_hash:
+        raise ConfigError("Для аккаунта нужны обе переменные: API_ID и API_HASH")
+    try:
+        api_id = int(api_id_raw)
+    except ValueError as exc:
+        raise ConfigError("API_ID должен быть числом") from exc
+    session_string = os.getenv("SESSION_STRING", "").strip() or None
+    return UserbotConfig(
+        api_id=api_id,
+        api_hash=api_hash,
+        session_name="data/userbot",
+        session_string=session_string,
+    )
+
+
 def load_userbot_config(path: Path = CONFIG_PATH) -> UserbotConfig:
+    from_env = _load_userbot_env()
+    if from_env is not None:
+        return from_env
+
     if path.is_dir():
         raise ConfigError(
             f"{path.resolve()} — это папка, а не файл. Удалите её (rm -r config.json) "
@@ -59,7 +88,8 @@ def load_userbot_config(path: Path = CONFIG_PATH) -> UserbotConfig:
     if not path.exists():
         raise ConfigError(
             f"Файл {path.resolve()} не найден.\n"
-            "Выполните ./setup.sh и заполните config.json (api_id, api_hash)."
+            "Задайте API_ID и API_HASH в переменных окружения или выполните ./setup.sh "
+            "и заполните config.json."
         )
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -75,7 +105,13 @@ def load_userbot_config(path: Path = CONFIG_PATH) -> UserbotConfig:
         raise ConfigError("api_hash в config.json пустой")
 
     session_name = str(data.get("session_name") or "data/userbot")
-    return UserbotConfig(api_id=api_id, api_hash=api_hash, session_name=session_name)
+    session_string = str(data.get("session_string") or "").strip() or None
+    return UserbotConfig(
+        api_id=api_id,
+        api_hash=api_hash,
+        session_name=session_name,
+        session_string=session_string,
+    )
 
 
 def load_settings(path: Path = CONFIG_PATH) -> Settings:

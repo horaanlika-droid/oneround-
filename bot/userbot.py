@@ -1,7 +1,7 @@
 """Отправка кружков от имени личного аккаунта администратора (Telethon / MTProto).
 
-Аккаунт входит один раз через `python -m bot.login`, после этого сессия
-хранится в файле и повторный вход не нужен.
+Аккаунт входит один раз через `python -m bot.login`, который выводит строку
+сессии (SESSION_STRING). Без SESSION_STRING используется файл сессии.
 """
 
 import logging
@@ -9,6 +9,7 @@ from pathlib import Path
 
 from telethon import TelegramClient
 from telethon.errors import RPCError
+from telethon.sessions import StringSession
 from telethon.tl.types import DocumentAttributeVideo
 
 from bot.config import UserbotConfig
@@ -24,16 +25,21 @@ class UserbotError(RuntimeError):
 
 class Userbot:
     def __init__(self, cfg: UserbotConfig) -> None:
-        session_path = Path(cfg.session_name)
-        session_path.parent.mkdir(parents=True, exist_ok=True)
-        self.client = TelegramClient(str(session_path), cfg.api_id, cfg.api_hash)
+        if cfg.session_string:
+            session: str | StringSession = StringSession(cfg.session_string)
+        else:
+            session_path = Path(cfg.session_name)
+            session_path.parent.mkdir(parents=True, exist_ok=True)
+            session = str(session_path)
+        self.client = TelegramClient(session, cfg.api_id, cfg.api_hash)
 
     async def start(self) -> None:
         await self.client.connect()
         if not await self.client.is_user_authorized():
             await self.client.disconnect()
             raise UserbotError(
-                "Личный аккаунт не авторизован. Запустите: python -m bot.login"
+                "Личный аккаунт не авторизован. Выполните bot.login и задайте "
+                "SESSION_STRING (или проверьте файл сессии)."
             )
         me = await self.client.get_me()
         logger.info("Userbot авторизован как %s (id=%s)", me.username or me.first_name, me.id)
