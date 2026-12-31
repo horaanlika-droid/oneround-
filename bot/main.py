@@ -6,7 +6,6 @@
 
 import asyncio
 import logging
-import shutil
 import uuid
 from pathlib import Path
 
@@ -20,6 +19,7 @@ from aiogram.types import FSInputFile, Message
 from bot.config import ConfigError, Settings, load_settings
 from bot.converter import ConversionError, convert_to_video_note, probe_duration
 from bot.converter import VIDEO_NOTE_SIZE
+from bot.ffmpeg import FFmpegNotFoundError, get_ffmpeg_path
 
 logger = logging.getLogger(__name__)
 
@@ -93,8 +93,11 @@ async def run() -> None:
     except ConfigError as exc:
         raise SystemExit(f"Ошибка конфигурации:\n{exc}") from None
 
-    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
-        raise SystemExit("ffmpeg/ffprobe не найдены в PATH. Установите ffmpeg.")
+    try:
+        ffmpeg_path = get_ffmpeg_path()
+    except FFmpegNotFoundError as exc:
+        raise SystemExit(str(exc)) from None
+    logger.info("ffmpeg: %s", ffmpeg_path)
 
     bot = Bot(
         token=settings.bot_token,
